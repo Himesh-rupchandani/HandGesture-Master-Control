@@ -28,8 +28,8 @@ except ImportError:
 
 class SystemAudioController:
     """
-    Cross-platform system audio volume controller supporting Windows (pycaw),
-    macOS (osascript), Linux (amixer/pactl), and safe mock fallback.
+    Cross-platform system audio volume controller supporting Windows (pycaw MMDeviceEnumerator + Key events fallback),
+    macOS (osascript), Linux (amixer/pactl).
     """
 
     def __init__(self):
@@ -40,53 +40,112 @@ class SystemAudioController:
         self.current_vol_pct = 50
 
         if self.os_type == "Windows":
-            try:
-                from comtypes import CLSCTX_ALL
-                from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+            self.init_windows_audio()
+        else:
+            print(f"[AudioController] Operating System: {self.os_type}. Initialized system audio control.")
 
+    def init_windows_audio(self):
+        """
+        Initialize Windows Core Audio Endpoint using MMDeviceEnumerator for active render device.
+        """
+        try:
+            import comtypes
+            comtypes.CoInitialize()
+        except Exception:
+            pass
+
+        try:
+            from comtypes import CLSCTX_ALL
+            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume, MMDeviceEnumerator, EDataFlow, ERole
+
+            # 1. Try active default multimedia render device (Speakers/Headphones)
+            try:
+                enum = MMDeviceEnumerator()
+                device = enum.GetDefaultAudioEndpoint(EDataFlow.eRender.value, ERole.eMultimedia.value)
+                if device:
+                    interface = device.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+                    self.volume_interface = interface.QueryInterface(IAudioEndpointVolume)
+            except Exception as err:
+                print(f"[AudioController] MMDeviceEnumerator info: {err}")
+
+            # 2. Fallback to AudioUtilities.GetSpeakers() if default endpoint wasn't bound
+            if self.volume_interface is None:
                 devices = AudioUtilities.GetSpeakers()
-                interface = devices.Activate(
-                    IAudioEndpointVolume._iid_, CLSCTX_ALL, None
-                )
-                self.volume_interface = interface.QueryInterface(
-                    IAudioEndpointVolume
-                )
+                if devices:
+                    interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+                    self.volume_interface = interface.QueryInterface(IAudioEndpointVolume)
+
+            if self.volume_interface is not None:
                 vol_range = self.volume_interface.GetVolumeRange()
                 self.min_vol = vol_range[0]
                 self.max_vol = vol_range[1]
-                print(f"[AudioController] Windows Pycaw initialized. Vol range: {self.min_vol} to {self.max_vol} dB")
-            except Exception as e:
-                print(f"[AudioController] Pycaw warning: {e}. Using virtual audio controller.")
-                self.volume_interface = None
-        else:
-            print(f"[AudioController] Operating System: {self.os_type}. Using cross-platform audio interface.")
 
-    def set_volume_db(self, vol_db):
-        """Set volume in decibels (Windows Pycaw)."""
-        if self.volume_interface:
-            try:
-                self.volume_interface.SetMasterVolumeLevel(float(vol_db), None)
-            except Exception:
-                pass
+                cur_scalar = self.volume_interface.GetMasterVolumeLevelScalar()
+                self.current_vol_pct = int(cur_scalar * 100)
+                print(f"[AudioController] ✅ Windows Active Master Audio Connected! Current Laptop Volume: {self.current_vol_pct}%")
+            else:
+                print("[AudioController] ⚠️ Pycaw audio interface unavailable. Using Windows Key Event Fallback.")
+
+        except Exception as e:
+            print(f"[AudioController] ⚠️ Audio initialization info: {e}")
+            self.volume_interface = None
 
     def set_volume_pct(self, vol_pct):
-        """Set volume as percentage (0 to 100)."""
-        self.current_vol_pct = int(np.clip(vol_pct, 0, 100))
+        """
+        Set Windows / OS master system volume directly (0% to 100%).
+        """
+        new_vol = int(np.clip(vol_pct, 0, 100))
+        target_scalar = float(new_vol) / 100.0
 
-        if self.os_type == "Windows" and self.volume_interface:
-            vol_db = np.interp(self.current_vol_pct, [0, 100], [self.min_vol, self.max_vol])
-            self.set_volume_db(vol_db)
+        if self.os_type == "Windows":
+            # Primary Method: Direct Pycaw Endpoint Volume Control
+            if self.volume_interface is not None:
+                try:
+                    self.volume_interface.SetMasterVolumeLevelScalar(target_scalar, None)
+                    self.current_vol_pct = new_vol
+                    return
+                except Exception as e:
+                    print(f"[AudioController] Pycaw volume update failed: {e}. Re-initializing Windows audio...")
+                    self.init_windows_audio()
+                    if self.volume_interface is not None:
+                        try:
+                            self.volume_interface.SetMasterVolumeLevelScalar(target_scalar, None)
+                            self.current_vol_pct = new_vol
+                            return
+                        except Exception:
+                            pass
+
+            # Fallback Method: Windows Virtual Key Events (VK_VOLUME_UP / VK_VOLUME_DOWN)
+            try:
+                import ctypes
+                VK_VOLUME_DOWN = 0xAE
+                VK_VOLUME_UP = 0xAF
+
+                diff = new_vol - self.current_vol_pct
+                if abs(diff) >= 2:
+                    steps = int(abs(diff) // 2)
+                    vk_code = VK_VOLUME_UP if diff > 0 else VK_VOLUME_DOWN
+                    for _ in range(steps):
+                        ctypes.windll.user32.keybd_event(vk_code, 0, 0, 0)
+                        ctypes.windll.user32.keybd_event(vk_code, 0, 2, 0)  # KEYEVENTF_KEYUP = 2
+                    self.current_vol_pct = new_vol
+            except Exception as err:
+                print(f"[AudioController] Key event fallback error: {err}")
+
         elif self.os_type == "Darwin":  # macOS
-            os.system(f"osascript -e 'set volume output volume {self.current_vol_pct}' 2>/dev/null")
+            os.system(f"osascript -e 'set volume output volume {new_vol}' 2>/dev/null")
+            self.current_vol_pct = new_vol
         elif self.os_type == "Linux":
-            os.system(f"amixer -q sset Master {self.current_vol_pct}% 2>/dev/null")
+            os.system(f"amixer -q sset Master {new_vol}% 2>/dev/null")
+            os.system(f"pactl set-sink-volume @DEFAULT_SINK@ {new_vol}% 2>/dev/null")
+            self.current_vol_pct = new_vol
 
     def get_volume_pct(self):
         """Get current volume percentage."""
-        if self.os_type == "Windows" and self.volume_interface:
+        if self.os_type == "Windows" and self.volume_interface is not None:
             try:
-                current_db = self.volume_interface.GetMasterVolumeLevel()
-                return int(np.interp(current_db, [self.min_vol, self.max_vol], [0, 100]))
+                cur_scalar = self.volume_interface.GetMasterVolumeLevelScalar()
+                return int(cur_scalar * 100)
             except Exception:
                 return self.current_vol_pct
         return self.current_vol_pct
@@ -101,7 +160,6 @@ def initialize_camera(requested_idx=0):
     is_windows = (platform.system() == "Windows")
 
     for idx in indices_to_try:
-        # Use CAP_DSHOW on Windows first to bypass MSMF buffer assertion crashes
         backends = [cv2.CAP_DSHOW, cv2.CAP_ANY] if is_windows else [cv2.CAP_ANY]
 
         for backend in backends:
@@ -244,7 +302,6 @@ def run_volume_control():
     # UI Smoothness variables
     vol_bar = 400
     vol_per = 0
-    smoothness = 5
     p_time = time.time()
 
     print("\n=======================================================")
@@ -285,7 +342,9 @@ def run_volume_control():
             # Map simulated distance to volume percentage
             vol_per = np.interp(length, [min_dist, max_dist], [0, 100])
             vol_bar = np.interp(length, [min_dist, max_dist], [400, 150])
-            vol_per = smoothness * round(vol_per / smoothness)
+            vol_per = int(np.clip(vol_per, 0, 100))
+
+            # Directly update OS Volume
             audio_ctrl.set_volume_pct(vol_per)
 
             if length < 25:
@@ -308,9 +367,9 @@ def run_volume_control():
                 # Convert distance to volume range
                 vol_per = np.interp(length, [min_dist, max_dist], [0, 100])
                 vol_bar = np.interp(length, [min_dist, max_dist], [400, 150])
-                vol_per = smoothness * round(vol_per / smoothness)
+                vol_per = int(np.clip(vol_per, 0, 100))
 
-                # Set System Volume
+                # Set Windows / OS Master System Volume directly
                 audio_ctrl.set_volume_pct(vol_per)
 
                 if length < 25:
