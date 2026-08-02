@@ -4,9 +4,9 @@
 ![OpenCV](https://img.shields.io/badge/OpenCV-Computer%20Vision-green?style=for-the-badge&logo=opencv)
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-21%20Landmarks-orange?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-purple?style=for-the-badge)
-![Status](https://img.shields.io/badge/Build-All--In--One%20Master%20Ready-success?style=for-the-badge)
+![Status](https://img.shields.io/badge/Build-Resizable%20Screen%20Ready-success?style=for-the-badge)
 
-A real-time **AI-Powered Human-Computer Interaction (HCI)** system that converts 21-landmark 3D hand gestures captured via camera into direct OS-level system automation (Volume Control, Brightness Control, Easy Media Seeking, Media Play/Pause).
+A real-time **AI-Powered Human-Computer Interaction (HCI)** system that converts 21-landmark 3D hand gestures captured via camera into direct OS-level system automation (Volume Control & Brightness Control).
 
 Developed by **Himesh Rupchandani** (CSE AI & DS Student, Rajkot, Gujarat).
 
@@ -16,26 +16,26 @@ Developed by **Himesh Rupchandani** (CSE AI & DS Student, Rajkot, Gujarat).
 
 - 🎯 **Real-time 21-Landmark Hand Tracking:** Powered by Google MediaPipe & OpenCV.
 - 🎨 **Cyberpunk Neon Visual Theme:** Electric Cyan bones, Hot Pink joints, and Neon Yellow accents.
-- 🚀 **ALL-IN-ONE MASTER CONTROLLER:** Runs Volume, Brightness, Seeking (-10s / +10s), and Play/Pause simultaneously in a single camera feed!
-- 🔊 **Volume Control:** Right Hand Pinch/Spread adjusts OS volume (Right HUD Bar 🔊).
-- ☀️ **Brightness Control:** Left Hand Pinch/Spread adjusts screen brightness (Left HUD Bar ☀️).
-- 🎬 **Easy Finger Media Seeking:** Show 1 Finger ☝️ $\rightarrow$ Seek Backward (-10s); Show 2 Fingers ✌️ $\rightarrow$ Seek Forward (+10s).
-- ⏸️ **Media Play / Pause:** Make a Fist ✊ $\rightarrow$ Toggle Play / Pause on YouTube, Netflix, Opera GX, Chrome, VLC.
-- 💻 **Windows Hardware Keybd_Event Injection:** Controls background media players even when the camera window is active!
+- 🖼️ **Resizable Screen Window:** Mouse-drag window edges freely to resize camera screen to ANY custom dimension, or use hotkeys (`1`: Small PIP, `2`: Medium, `3`: Large HD, `F`: Fullscreen).
+- 🚀 **PURE MASTER CONTROLLER:** Runs Volume and Brightness Control simultaneously in a single camera feed with zero gesture conflicts!
+- 🔊 **Volume Control:** Right Hand Pinch/Spread adjusts OS volume (Right Green Bar 🔊).
+- ☀️ **Brightness Control:** Left Hand Pinch/Spread adjusts screen brightness (Left Gold Bar ☀️).
 - 🎮 **Dual Execution Mode:** Runs with live hardware webcam or interactive 3D hand simulator fallback.
 - ⚡ **Low Latency Performance:** Runs smoothly at 30+ FPS on standard laptop webcams.
 
 ---
 
-## 🖐️ Master Gesture Control Mapping
+## 🖐️ Gesture Control & Screen Resizing Guide
 
-| Feature | Hand Assigned | Gesture Mechanism | Action | Universal Support |
-| :--- | :--- | :--- | :--- | :--- |
-| **Brightness Control** | **Left Hand** 🤚 | Thumb + Index Pinch/Spread | Brightness 0% $\leftrightarrow$ 100% | Laptop / Desktop Screens |
-| **Volume Control** | **Right Hand** 🖐️ | Thumb + Index Pinch/Spread | Volume 0% $\leftrightarrow$ 100% | Windows / Mac / Linux System Audio |
-| **Seek Backward (-10s)** | **Either Hand** ☝️ | Show 1 Finger (Index) | **1 FINGER BACK <- SEEK BACKWARD** | YouTube, Opera GX, Netflix, VLC, Spotify |
-| **Seek Forward (+10s)** | **Either Hand** ✌️ | Show 2 Fingers (Peace Sign) | **2 FINGERS FORWARD -> SEEK FORWARD** | YouTube, Opera GX, Netflix, VLC, Spotify |
-| **Play / Pause Toggle** | **Either Hand** ✊ | Make a Fist (0 Fingers) | **FIST ✊ -> PLAY / PAUSE TOGGLE** | YouTube, Opera GX, Netflix, VLC, Spotify |
+| Feature | Hand / Hotkey | Action / Shortcut | Universal Support |
+| :--- | :--- | :--- | :--- |
+| **Brightness Control** | **Left Hand** 🤚 | Thumb + Index Pinch/Spread | Laptop / Desktop Screens |
+| **Volume Control** | **Right Hand** 🖐️ | Thumb + Index Pinch/Spread | Windows / Mac / Linux System Audio |
+| **Drag Window Borders** | **Mouse Drag** | Freehand Screen Window Resizing | Custom Screen Dimensions |
+| **Small PIP Screen** | **`1` Key** | $640 \times 360$ Compact Window | Corner Floating View |
+| **Medium Screen** | **`2` Key** | $960 \times 540$ Balanced Window | Multitasking View |
+| **HD Large Screen** | **`3` Key** | $1280 \times 720$ High-Def Window | Full Detail View |
+| **Fullscreen Mode** | **`F` Key** | Toggle Fullscreen Mode | Immersive Camera View |
 
 ---
 
@@ -54,8 +54,7 @@ HandGesture-Master-Control/
     ├── hand_tracker.py       ← Reusable MediaPipe Hand Detector Module (Cyberpunk Theme)
     ├── volume_control.py     ← Module 1: Volume Controller (Right Hand)
     ├── brightness_control.py ← Module 2: Brightness Controller (Left Hand)
-    ├── media_control.py      ← Module 3: Easy Finger Count Media Seeking
-    └── master_control.py     ← ALL-IN-ONE MASTER CONTROLLER (Runs ALL Features Together!)
+    └── master_control.py     ← PURE MASTER CONTROLLER (Volume + Brightness + Resizable Screen!)
 ```
 
 ---
@@ -73,24 +72,11 @@ cd HandGesture-Master-Control
 pip install -r requirements.txt
 ```
 
-### 3. Run All-In-One Master Controller (Recommended!)
+### 3. Run Master Controller
 
 ```bash
 python src/master_control.py
 ```
-
----
-
-## 🚀 8-Prompt Project Roadmap
-
-- [x] **Prompt 1: Volume Control** ✅ *(Right Hand Pinch & Spread)*
-- [x] **Prompt 2: Brightness Control** ✅ *(Left Hand Pinch & Spread)*
-- [x] **Prompt 3: Easy Finger Media Seeking** ✅ *(1 Finger -> Seek -10s; 2 Fingers -> Seek +10s)*
-- [x] **Prompt 4: Play/Pause & Mute** ✅ *(Fist -> Play/Pause Toggle)*
-- [x] **Prompt 5: Dual-Hand Master Logic** ✅ *(Right = Volume, Left = Brightness)*
-- [x] **Prompt 6: Combined All-In-One Master Controller** ✅ *(Unified Application)*
-- [x] **Prompt 7: FPS Counter + Cyberpunk Neon UI Theme** ✅ *(Electric Cyan, Hot Pink, Gold HUD)*
-- [x] **Prompt 8: Portfolio Ready Deliverables** ✅ *(GitHub Repository & CV Strategy)*
 
 ---
 
@@ -112,4 +98,4 @@ See [`docs/CV_BULLETS.md`](docs/CV_BULLETS.md) for pre-formatted ATS bullet poin
 
 ## 📄 License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the Full MIT License.

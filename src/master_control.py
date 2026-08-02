@@ -1,10 +1,17 @@
 """
-Ultimate All-In-One HandGesture Master Controller (Conflict-Free HCI Edition + Custom Sound FX).
-Combines Volume Control, Brightness Control, Media Seeking (-10s / +10s), and Play/Pause into ONE unified camera feed!
+HandGesture Master Controller (Pure Volume + Brightness Edition with Resizable Window).
+Combines Right Hand Volume Control and Left Hand Brightness Control into ONE clean, resizable camera feed!
 
-Custom Sound Effects Engine:
-  - Plays Cyberpunk Audio Beeps asynchronously on gesture triggers (Zero Video Lag!).
-  - Supports custom WAV audio files in 'assets/sounds/' folder (play_pause.wav, seek_forward.wav, etc.).
+Window Screen Resizing Features:
+  - Drag Window Edges/Corners freely to resize the camera screen to ANY custom dimension!
+  - Press '1' : Compact PIP Window (640 x 360)
+  - Press '2' : Medium Window (960 x 540)
+  - Press '3' : HD Large Window (1280 x 720)
+  - Press 'F' : Toggle Fullscreen Mode
+
+Clean Gesture Mapping:
+  🖐️ Right Hand Pinch/Spread : Master Volume Control (Right Green Bar 🔊)
+  🤚 Left Hand Pinch/Spread  : Screen Brightness Control (Left Gold Bar ☀️)
 
 Author: Himesh Rupchandani
 Project: HandGesture-Master-Control
@@ -15,69 +22,24 @@ import math
 import os
 import platform
 import sys
-import threading
 import time
 import cv2
 import numpy as np
-import pyautogui
-
-# PyAutoGUI Safety Settings
-pyautogui.FAILSAFE = False
-pyautogui.PAUSE = 0.05
 
 # Import custom modules
 try:
     from hand_tracker import HandDetector, CyberpunkTheme
     from volume_control import SystemAudioController, initialize_camera, generate_simulated_hand_frame
     from brightness_control import SystemBrightnessController
-    from media_control import UniversalMediaController
 except ImportError:
     from src.hand_tracker import HandDetector, CyberpunkTheme
     from src.volume_control import SystemAudioController, initialize_camera, generate_simulated_hand_frame
     from src.brightness_control import SystemBrightnessController
-    from src.media_control import UniversalMediaController
-
-
-class GestureSoundFX:
-    """
-    Asynchronous custom sound effect engine supporting Windows winsound beeps,
-    custom WAV audio files, and zero video stuttering.
-    """
-
-    @staticmethod
-    def play_action_sound(sound_type="play_pause"):
-        """
-        Play custom sound asynchronously in background thread.
-        """
-        def _sound_worker():
-            try:
-                # 1. Check for custom WAV file in assets/sounds/
-                custom_wav = os.path.join("assets", "sounds", f"{sound_type}.wav")
-                if os.path.exists(custom_wav) and platform.system() == "Windows":
-                    import winsound
-                    winsound.PlaySound(custom_wav, winsound.SND_FILENAME | winsound.SND_ASYNC)
-                    return
-
-                # 2. Native Cyberpunk audio tone synthesis
-                if platform.system() == "Windows":
-                    import winsound
-                    if sound_type == "play_pause":
-                        winsound.Beep(1200, 120)  # High futuristic beep for Play/Pause
-                    elif sound_type == "seek_forward":
-                        winsound.Beep(1500, 80)   # High pitch double beep
-                    elif sound_type == "seek_backward":
-                        winsound.Beep(800, 80)    # Low pitch beep
-                    elif sound_type == "mute":
-                        winsound.Beep(500, 100)   # Low mute tone
-            except Exception:
-                pass
-
-        threading.Thread(target=_sound_worker, daemon=True).start()
 
 
 def run_master_control():
     """
-    Main loop combining All-In-One Hand Gesture Automation with Custom Sound Effects.
+    Main loop combining Volume Control and Brightness Control with resizable screen window.
     """
     cam_index = 0
     if len(sys.argv) > 1 and sys.argv[1].isdigit():
@@ -91,7 +53,12 @@ def run_master_control():
     detector = HandDetector(detection_con=0.7, track_con=0.7, max_hands=2)
     audio_ctrl = SystemAudioController()
     bright_ctrl = SystemBrightnessController()
-    media_ctrl = UniversalMediaController()
+
+    # Window Setup: Enable resizable window mode (WINDOW_NORMAL)
+    window_title = "HandGesture Master Control - Resizable Screen"
+    cv2.namedWindow(window_title, cv2.WINDOW_NORMAL)
+    cv2.resizeWindow(window_title, 1280, 720)
+    is_fullscreen = False
 
     # Gesture Range Configuration
     min_dist = 20
@@ -104,26 +71,23 @@ def run_master_control():
     bright_per = bright_ctrl.current_brightness
     p_time = time.time()
 
-    # Play/Pause Debounce Timer
-    last_playpause_time = 0
-    playpause_cooldown = 1.2
-
     # Simulator State
     sim_dist = 100
     sim_direction = 2
     auto_animate = True
 
     print("\n=======================================================")
-    print(" 🚀 HandGesture Master Control - ALL-IN-ONE MASTER CONTROLLER")
+    print(" 🚀 HandGesture Master Control - RESIZABLE SCREEN EDITION")
     print(" Author: Himesh Rupchandani")
-    print(" Theme: CYBERPUNK NEON ⚡ (Custom Sound FX Enabled)")
+    print(" Theme: CYBERPUNK NEON ⚡")
     print(" Mode: " + ("LIVE WEBCAM" if not is_simulator_mode else "INTERACTIVE HAND SIMULATOR"))
+    print(" Window Controls:")
+    print("  - Drag Window Edges freely with mouse to resize")
+    print("  - Press '1' : Small (640x360) | '2' : Medium (960x540) | '3' : HD (1280x720)")
+    print("  - Press 'F' : Toggle Fullscreen Mode")
     print(" Gesture Rules:")
     print("  🖐️ Right Hand Pinch/Spread : Master Volume Control (Right Green Bar)")
-    print("  🤚 Left Hand (Thumb Open)  : Screen Brightness Control (Left Gold Bar)")
-    print("  ☝️ Left Hand (Thumb In) + 1 : 1 FINGER BACK <- SEEK BACKWARD (-10s)")
-    print("  ✌️ Left Hand (Thumb In) + 2 : 2 FINGERS FORWARD -> SEEK FORWARD (+10s)")
-    print("  ✊ Fist (0 Fingers)        : FIST ✊ -> PLAY / PAUSE TOGGLE")
+    print("  🤚 Left Hand Pinch/Spread  : Screen Brightness Control (Left Gold Bar)")
     print(" Press 'Q' or 'ESC' to Quit")
     print("=======================================================\n")
 
@@ -177,14 +141,11 @@ def run_master_control():
                     lm_list, bbox = detector.find_positions(img, hand_no=h_idx, draw=False)
 
                     if len(lm_list) != 0:
-                        fingers = detector.fingers_up(hand_no=h_idx)
-                        num_fingers = sum(fingers)
-
                         # Calculate Thumb-Index Distance for Pinch/Spread
                         length, img, line_info = detector.find_distance(4, 8, img, draw=True, r=10, t=3)
                         cx, cy = line_info[4], line_info[5]
 
-                        # RIGHT HAND -> Volume Control ONLY (Zero Seeking Conflicts!)
+                        # RIGHT HAND -> Volume Control
                         if hand_label == "Right":
                             vol_per = int(np.clip(np.interp(length, [min_dist, max_dist], [0, 100]), 0, 100))
                             vol_bar = np.interp(length, [min_dist, max_dist], [400, 150])
@@ -194,61 +155,17 @@ def run_master_control():
                                 cv2.circle(img, (cx, cy), 12, CyberpunkTheme.MAGENTA, cv2.FILLED)
                                 cv2.putText(img, "MUTED", (cx - 35, cy - 25),
                                             cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.MAGENTA, 2)
-                                GestureSoundFX.play_action_sound("mute")
 
-                        # LEFT HAND -> Brightness Control OR Media Seeking
+                        # LEFT HAND -> Brightness Control
                         elif hand_label in ["Left", "Unknown"]:
-                            # If Thumb is FOLDED IN (fingers[0] == 0) and Ring/Pinky closed -> SEEK MODE
-                            if fingers[0] == 0 and fingers[3] == 0 and fingers[4] == 0:
-                                # ☝️ 1 Finger (Index) -> SEEK BACKWARD (-10s)
-                                if fingers[1] == 1 and fingers[2] == 0:
-                                    if media_ctrl.seek_backward():
-                                        GestureSoundFX.play_action_sound("seek_backward")
-                                    cv2.putText(img, "1 FINGER BACK <- SEEK BACKWARD", (lm_list[8][1] - 130, lm_list[8][2] - 30),
-                                                cv2.FONT_HERSHEY_SIMPLEX, 0.7, CyberpunkTheme.MAGENTA, 2)
+                            bright_per = int(np.clip(np.interp(length, [min_dist, max_dist], [0, 100]), 0, 100))
+                            bright_bar = np.interp(length, [min_dist, max_dist], [400, 150])
+                            bright_ctrl.set_brightness_pct(bright_per)
 
-                                # ✌️ 2 Fingers (Peace) -> SEEK FORWARD (+10s)
-                                elif fingers[1] == 1 and fingers[2] == 1:
-                                    if media_ctrl.seek_forward():
-                                        GestureSoundFX.play_action_sound("seek_forward")
-                                    cv2.putText(img, "2 FINGERS FORWARD -> SEEK FORWARD", (lm_list[8][1] - 130, lm_list[8][2] - 30),
-                                                cv2.FONT_HERSHEY_SIMPLEX, 0.7, CyberpunkTheme.YELLOW, 2)
-
-                            else:
-                                # Thumb is OPEN -> Brightness Control
-                                bright_per = int(np.clip(np.interp(length, [min_dist, max_dist], [0, 100]), 0, 100))
-                                bright_bar = np.interp(length, [min_dist, max_dist], [400, 150])
-                                bright_ctrl.set_brightness_pct(bright_per)
-
-                                if length < 25:
-                                    cv2.circle(img, (cx, cy), 12, CyberpunkTheme.YELLOW, cv2.FILLED)
-                                    cv2.putText(img, "DIM", (cx - 25, cy - 25),
-                                                cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.YELLOW, 2)
-
-                        # ✊ FIST (0 FINGERS EXTENDED) -> PLAY / PAUSE TOGGLE
-                        if num_fingers == 0:
-                            now = time.time()
-                            if now - last_playpause_time >= playpause_cooldown:
-                                try:
-                                    if platform.system() == "Windows":
-                                        import ctypes
-                                        VK_SPACE = 0x20
-                                        VK_K = 0x4B
-                                        user32 = ctypes.windll.user32
-                                        user32.keybd_event(VK_K, 0, 0, 0)
-                                        user32.keybd_event(VK_K, 0, 2, 0)
-                                        user32.keybd_event(VK_SPACE, 0, 0, 0)
-                                        user32.keybd_event(VK_SPACE, 0, 2, 0)
-                                    pyautogui.press('k')
-                                    pyautogui.press('space')
-                                except Exception:
-                                    pass
-
-                                last_playpause_time = now
-                                media_ctrl.last_action_text = "FIST ✊ -> PLAY / PAUSE TOGGLE"
-                                media_ctrl.last_action_color = CyberpunkTheme.YELLOW
-                                print("[MasterController] ✊ Fist Detected -> Play/Pause Toggled")
-                                GestureSoundFX.play_action_sound("play_pause")
+                            if length < 25:
+                                cv2.circle(img, (cx, cy), 12, CyberpunkTheme.YELLOW, cv2.FILLED)
+                                cv2.putText(img, "DIM", (cx - 25, cy - 25),
+                                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.YELLOW, 2)
 
         # Draw UI Overlay Components
         # Left Side: Cyberpunk Gold Brightness Bar ☀️
@@ -270,7 +187,7 @@ def run_master_control():
         cv2.rectangle(img, (20, 20), (660, 95), CyberpunkTheme.CYAN, 2)
         cv2.putText(
             img,
-            "HandGesture Control: ALL-IN-ONE MASTER",
+            "HandGesture Master Control System",
             (30, 50),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.7,
@@ -279,31 +196,16 @@ def run_master_control():
         )
         cv2.putText(
             img,
-            f"Left 🤚: Bright {int(bright_per)}% | Right 🖐️: Vol {int(vol_per)}% | Thumb In: 1=Back 2=Fwd | Fist: Play/Pause",
+            f"Left 🤚: Bright {int(bright_per)}% | Right 🖐️: Vol {int(vol_per)}% | Resize: '1' '2' '3' 'F'",
             (30, 80),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.38,
+            0.42,
             CyberpunkTheme.CYAN,
             1
         )
 
-        # Status Notification Banner in Center
-        banner_text = media_ctrl.last_action_text
-        banner_color = media_ctrl.last_action_color
-        cv2.rectangle(img, (280, 620), (1000, 680), CyberpunkTheme.DARK_CARD, cv2.FILLED)
-        cv2.rectangle(img, (280, 620), (1000, 680), banner_color, 2)
-        cv2.putText(
-            img,
-            banner_text,
-            (300, 660),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.6,
-            banner_color,
-            2
-        )
-
         # Mode Badge
-        mode_text = "MODE: ALL-IN-ONE MASTER" if not is_simulator_mode else "MODE: INTERACTIVE SIMULATOR"
+        mode_text = "MODE: LIVE WEBCAM" if not is_simulator_mode else "MODE: INTERACTIVE SIMULATOR"
         cv2.rectangle(img, (750, 20), (1130, 55), CyberpunkTheme.DARK_CARD, cv2.FILLED)
         cv2.rectangle(img, (750, 20), (1130, 55), CyberpunkTheme.MAGENTA, 1)
         cv2.putText(img, mode_text, (760, 43), cv2.FONT_HERSHEY_SIMPLEX, 0.45, CyberpunkTheme.CYAN, 2)
@@ -315,20 +217,30 @@ def run_master_control():
 
         cv2.putText(img, f"FPS: {int(fps)}", (1150, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.8, CyberpunkTheme.YELLOW, 2)
 
-        # Render Frame
-        cv2.imshow("HandGesture Master Control - All-In-One", img)
+        # Render Frame to Resizable Window
+        cv2.imshow(window_title, img)
 
-        # Key press handler
+        # Key press handler for Window Resizing & Control
         key = cv2.waitKey(30) & 0xFF
         if key == ord('q') or key == 27:
-            print("\nExiting All-In-One Master Controller... Goodbye!")
+            print("\nExiting Master Controller... Goodbye!")
             break
-        elif key in [ord('1'), ord('a')] and is_simulator_mode:
-            media_ctrl.seek_backward()
-            GestureSoundFX.play_action_sound("seek_backward")
-        elif key in [ord('2'), ord('d')] and is_simulator_mode:
-            media_ctrl.seek_forward()
-            GestureSoundFX.play_action_sound("seek_forward")
+        elif key == ord('1'):  # Resize to Compact PIP (640x360)
+            cv2.setWindowProperty(window_title, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_NORMAL)
+            cv2.resizeWindow(window_title, 640, 360)
+            is_fullscreen = False
+        elif key == ord('2'):  # Resize to Medium (960x540)
+            cv2.setWindowProperty(window_title, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_NORMAL)
+            cv2.resizeWindow(window_title, 960, 540)
+            is_fullscreen = False
+        elif key == ord('3'):  # Resize to Large HD (1280x720)
+            cv2.setWindowProperty(window_title, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_NORMAL)
+            cv2.resizeWindow(window_title, 1280, 720)
+            is_fullscreen = False
+        elif key == ord('f') or key == ord('F'):  # Toggle Fullscreen
+            is_fullscreen = not is_fullscreen
+            prop = cv2.WINDOW_FULLSCREEN if is_fullscreen else cv2.WINDOW_NORMAL
+            cv2.setWindowProperty(window_title, cv2.WND_PROP_FULLSCREEN, prop)
         elif key == ord('s') and is_simulator_mode:
             auto_animate = not auto_animate
 
