@@ -1,11 +1,12 @@
 """
 Dual Master Control Module combining Volume & Brightness Control in a Single Camera Feed.
 
-Right Hand 🖐️  -> Controls Volume (Green Left HUD Bar)
-Left Hand 🤚   -> Controls Brightness (Gold Right HUD Bar)
+Left Side HUD ☀️   <- Screen Brightness Control (Left Hand 🤚)
+Right Side HUD 🔊  <- System Volume Control (Right Hand 🖐️)
 
 Author: Himesh Rupchandani
 Project: HandGesture-Master-Control
+Theme: Cyberpunk Neon
 """
 
 import math
@@ -18,18 +19,18 @@ import numpy as np
 
 # Import custom modules
 try:
-    from hand_tracker import HandDetector
+    from hand_tracker import HandDetector, CyberpunkTheme
     from volume_control import SystemAudioController, initialize_camera, generate_simulated_hand_frame
     from brightness_control import SystemBrightnessController
 except ImportError:
-    from src.hand_tracker import HandDetector
+    from src.hand_tracker import HandDetector, CyberpunkTheme
     from src.volume_control import SystemAudioController, initialize_camera, generate_simulated_hand_frame
     from src.brightness_control import SystemBrightnessController
 
 
 def run_master_control():
     """
-    Main loop combining Dual-Hand Gesture Control (Right = Volume, Left = Brightness).
+    Main loop combining Dual-Hand Gesture Control (Left = Brightness, Right = Volume).
     """
     cam_index = 0
     if len(sys.argv) > 1 and sys.argv[1].isdigit():
@@ -63,9 +64,10 @@ def run_master_control():
     print("\n=======================================================")
     print(" 🚀 HandGesture Master Control - Dual Master Controller")
     print(" Author: Himesh Rupchandani")
+    print(" Theme: CYBERPUNK NEON ⚡")
     print(" Mode: " + ("LIVE WEBCAM" if not is_simulator_mode else "INTERACTIVE HAND SIMULATOR"))
-    print(" Right Hand 🖐️ : Volume Control (Green Left Bar)")
-    print(" Left Hand 🤚  : Brightness Control (Gold Right Bar)")
+    print(" Left Side HUD ☀️  : Brightness Control (Left Hand 🤚)")
+    print(" Right Side HUD 🔊 : Volume Control (Right Hand 🖐️)")
     print(" Press 'Q' or 'ESC' to Quit")
     print("=======================================================\n")
 
@@ -103,9 +105,9 @@ def run_master_control():
             bright_ctrl.set_brightness_pct(bright_per)
 
             if length < 25:
-                cv2.circle(img, center, 14, (0, 255, 0), cv2.FILLED)
+                cv2.circle(img, center, 14, CyberpunkTheme.MAGENTA, cv2.FILLED)
                 cv2.putText(img, "MUTED / DIM", (center[0] - 55, center[1] - 25),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.MAGENTA, 2)
         else:
             # Flip image horizontally for natural mirror view
             img = cv2.flip(img, 1)
@@ -123,71 +125,77 @@ def run_master_control():
                         length, img, line_info = detector.find_distance(4, 8, img, draw=True, r=10, t=3)
                         cx, cy = line_info[4], line_info[5]
 
-                        # RIGHT HAND -> Volume Control
+                        # RIGHT HAND -> Volume Control (Right Side HUD)
                         if hand_label == "Right":
                             vol_per = int(np.clip(np.interp(length, [min_dist, max_dist], [0, 100]), 0, 100))
                             vol_bar = np.interp(length, [min_dist, max_dist], [400, 150])
                             audio_ctrl.set_volume_pct(vol_per)
 
                             if length < 25:
-                                cv2.circle(img, (cx, cy), 12, (0, 255, 0), cv2.FILLED)
+                                cv2.circle(img, (cx, cy), 12, CyberpunkTheme.MAGENTA, cv2.FILLED)
                                 cv2.putText(img, "MUTED", (cx - 35, cy - 25),
-                                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+                                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.MAGENTA, 2)
 
-                        # LEFT HAND -> Brightness Control
+                        # LEFT HAND -> Brightness Control (Left Side HUD)
                         elif hand_label in ["Left", "Unknown"]:
                             bright_per = int(np.clip(np.interp(length, [min_dist, max_dist], [0, 100]), 0, 100))
                             bright_bar = np.interp(length, [min_dist, max_dist], [400, 150])
                             bright_ctrl.set_brightness_pct(bright_per)
 
                             if length < 25:
-                                cv2.circle(img, (cx, cy), 12, (0, 215, 255), cv2.FILLED)
+                                cv2.circle(img, (cx, cy), 12, CyberpunkTheme.YELLOW, cv2.FILLED)
                                 cv2.putText(img, "DIM", (cx - 25, cy - 25),
-                                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 215, 255), 2)
+                                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.YELLOW, 2)
 
         # Draw UI Overlay Components
-        # Left Side: Green Volume Bar
-        cv2.rectangle(img, (50, 150), (85, 400), (200, 200, 200), 3)
-        cv2.rectangle(img, (50, int(vol_bar)), (85, 400), (0, 255, 0), cv2.FILLED)
-        cv2.putText(img, f"VOL: {int(vol_per)}%", (20, 450), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
+        # Left Side: Cyberpunk Gold Brightness Bar ☀️
+        cv2.rectangle(img, (50, 150), (85, 400), CyberpunkTheme.DARK_CARD, cv2.FILLED)
+        cv2.rectangle(img, (50, 150), (85, 400), CyberpunkTheme.CYAN, 2)
+        cv2.rectangle(img, (50, int(bright_bar)), (85, 400), CyberpunkTheme.YELLOW, cv2.FILLED)
+        cv2.putText(img, f"BRIGHT: {int(bright_per)}%", (10, 450), cv2.FONT_HERSHEY_SIMPLEX, 0.75, CyberpunkTheme.YELLOW, 2)
+        cv2.putText(img, "☀️ SUN", (35, 130), cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.YELLOW, 2)
 
-        # Right Side: Gold Brightness Bar
-        cv2.rectangle(img, (1190, 150), (1225, 400), (200, 200, 200), 3)
-        cv2.rectangle(img, (1190, int(bright_bar)), (1225, 400), (0, 215, 255), cv2.FILLED)
-        cv2.putText(img, f"BRIGHT: {int(bright_per)}%", (1120, 450), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 215, 255), 2)
+        # Right Side: Cyberpunk Magenta Volume Bar 🔊
+        cv2.rectangle(img, (1190, 150), (1225, 400), CyberpunkTheme.DARK_CARD, cv2.FILLED)
+        cv2.rectangle(img, (1190, 150), (1225, 400), CyberpunkTheme.CYAN, 2)
+        cv2.rectangle(img, (1190, int(vol_bar)), (1225, 400), CyberpunkTheme.MAGENTA, cv2.FILLED)
+        cv2.putText(img, f"VOL: {int(vol_per)}%", (1130, 450), cv2.FONT_HERSHEY_SIMPLEX, 0.75, CyberpunkTheme.MAGENTA, 2)
+        cv2.putText(img, "🔊 VOL", (1175, 130), cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.MAGENTA, 2)
 
         # Header Title Card
-        cv2.rectangle(img, (20, 20), (620, 95), (0, 0, 0), cv2.FILLED)
+        cv2.rectangle(img, (20, 20), (620, 95), CyberpunkTheme.DARK_CARD, cv2.FILLED)
+        cv2.rectangle(img, (20, 20), (620, 95), CyberpunkTheme.CYAN, 2)
         cv2.putText(
             img,
             "HandGesture Master Control: Dual Mode",
             (30, 50),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.7,
-            (255, 255, 255),
+            CyberpunkTheme.WHITE,
             2
         )
         cv2.putText(
             img,
-            f"Right Hand 🖐️: Vol {int(vol_per)}% | Left Hand 🤚: Bright {int(bright_per)}%",
+            f"Left 🤚: Bright {int(bright_per)}% | Right 🖐️: Vol {int(vol_per)}%",
             (30, 80),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.5,
-            (0, 255, 0),
+            CyberpunkTheme.CYAN,
             1
         )
 
         # Mode Badge
         mode_text = "MODE: DUAL WEBCAM" if not is_simulator_mode else "MODE: INTERACTIVE SIMULATOR"
-        cv2.rectangle(img, (820, 20), (1130, 55), (0, 0, 0), cv2.FILLED)
-        cv2.putText(img, mode_text, (830, 43), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 2)
+        cv2.rectangle(img, (820, 20), (1130, 55), CyberpunkTheme.DARK_CARD, cv2.FILLED)
+        cv2.rectangle(img, (820, 20), (1130, 55), CyberpunkTheme.MAGENTA, 1)
+        cv2.putText(img, mode_text, (830, 43), cv2.FONT_HERSHEY_SIMPLEX, 0.5, CyberpunkTheme.CYAN, 2)
 
         # Calculate FPS
         c_time = time.time()
         fps = 1 / (c_time - p_time) if (c_time - p_time) > 0 else 0
         p_time = c_time
 
-        cv2.putText(img, f"FPS: {int(fps)}", (1150, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 0), 2)
+        cv2.putText(img, f"FPS: {int(fps)}", (1150, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.8, CyberpunkTheme.YELLOW, 2)
 
         # Render Frame
         cv2.imshow("HandGesture Master Control - Dual Controller", img)

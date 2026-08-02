@@ -2,13 +2,14 @@
 Volume Control Module using Hand Gestures.
 Controls system volume based on distance between Thumb Tip (Landmark 4) and Index Tip (Landmark 8).
 
-Features Dual Execution Modes:
+Features Cyberpunk Neon Theme HUD & Dual Execution Modes:
   1. Live Webcam Mode (Automatic when hardware camera is present)
   2. Interactive Hand Simulator Mode (Automatic fallback for GitHub Codespaces / Cloud VMs / Camera errors)
 
 Author: Himesh Rupchandani
 Project: HandGesture-Master-Control
 Prompt: Prompt 1 - Volume Control
+Theme: Cyberpunk Neon
 """
 
 import math
@@ -19,11 +20,11 @@ import time
 import cv2
 import numpy as np
 
-# Import custom HandDetector module
+# Import custom HandDetector module & CyberpunkTheme
 try:
-    from hand_tracker import HandDetector
+    from hand_tracker import HandDetector, CyberpunkTheme
 except ImportError:
-    from src.hand_tracker import HandDetector
+    from src.hand_tracker import HandDetector, CyberpunkTheme
 
 
 class SystemAudioController:
@@ -58,7 +59,6 @@ class SystemAudioController:
             from comtypes import CLSCTX_ALL
             from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume, MMDeviceEnumerator, EDataFlow, ERole
 
-            # 1. Try active default multimedia render device (Speakers/Headphones)
             try:
                 enum = MMDeviceEnumerator()
                 device = enum.GetDefaultAudioEndpoint(EDataFlow.eRender.value, ERole.eMultimedia.value)
@@ -68,7 +68,6 @@ class SystemAudioController:
             except Exception as err:
                 print(f"[AudioController] MMDeviceEnumerator info: {err}")
 
-            # 2. Fallback to AudioUtilities.GetSpeakers() if default endpoint wasn't bound
             if self.volume_interface is None:
                 devices = AudioUtilities.GetSpeakers()
                 if devices:
@@ -98,7 +97,6 @@ class SystemAudioController:
         target_scalar = float(new_vol) / 100.0
 
         if self.os_type == "Windows":
-            # Primary Method: Direct Pycaw Endpoint Volume Control
             if self.volume_interface is not None:
                 try:
                     self.volume_interface.SetMasterVolumeLevelScalar(target_scalar, None)
@@ -115,7 +113,6 @@ class SystemAudioController:
                         except Exception:
                             pass
 
-            # Fallback Method: Windows Virtual Key Events (VK_VOLUME_UP / VK_VOLUME_DOWN)
             try:
                 import ctypes
                 VK_VOLUME_DOWN = 0xAE
@@ -127,7 +124,7 @@ class SystemAudioController:
                     vk_code = VK_VOLUME_UP if diff > 0 else VK_VOLUME_DOWN
                     for _ in range(steps):
                         ctypes.windll.user32.keybd_event(vk_code, 0, 0, 0)
-                        ctypes.windll.user32.keybd_event(vk_code, 0, 2, 0)  # KEYEVENTF_KEYUP = 2
+                        ctypes.windll.user32.keybd_event(vk_code, 0, 2, 0)
                     self.current_vol_pct = new_vol
             except Exception as err:
                 print(f"[AudioController] Key event fallback error: {err}")
@@ -201,27 +198,25 @@ def initialize_camera(requested_idx=0):
 
 def generate_simulated_hand_frame(sim_distance, auto_mode=True):
     """
-    Generates a 1280x720 frame rendering a synthetic 21-landmark hand skeleton.
+    Generates a 1280x720 Cyberpunk Neon frame rendering a synthetic 21-landmark hand skeleton.
     Simulates thumb & index distance pinch/spread gestures for Codespaces/cloud testing.
     """
     img = np.zeros((720, 1280, 3), dtype=np.uint8)
 
-    # Background gradient
-    for y in range(720):
-        val = int(20 + (y / 720) * 25)
-        img[y, :] = (val, val + 5, val + 10)
+    # Cyberpunk dark grid background
+    for y in range(0, 720, 40):
+        cv2.line(img, (0, y), (1280, y), (30, 20, 35), 1)
+    for x in range(0, 1280, 40):
+        cv2.line(img, (x, 0), (x, 720), (30, 20, 35), 1)
 
     # Hand center anchor
     wrist = (640, 580)
-    palm = (640, 420)
 
-    # Calculate pinch/spread positions
     thumb_x = int(640 - sim_distance / 2)
     thumb_y = 350
     index_x = int(640 + sim_distance / 2)
     index_y = 350
 
-    # Hand Skeleton Joints
     landmarks = {
         0: wrist,
         1: (580, 520), 2: (550, 450), 3: (560, 390), 4: (thumb_x, thumb_y),      # Thumb
@@ -231,7 +226,6 @@ def generate_simulated_hand_frame(sim_distance, auto_mode=True):
         17: (710, 400), 18: (720, 360), 19: (720, 320), 20: (720, 280)           # Pinky
     }
 
-    # Connections
     connections = [
         (0, 1), (1, 2), (2, 3), (3, 4),
         (0, 5), (5, 6), (6, 7), (7, 8),
@@ -240,35 +234,33 @@ def generate_simulated_hand_frame(sim_distance, auto_mode=True):
         (13, 17), (0, 17), (17, 18), (18, 19), (19, 20)
     ]
 
-    # Draw connection bones
     for p1_id, p2_id in connections:
         pt1, pt2 = landmarks[p1_id], landmarks[p2_id]
-        cv2.line(img, pt1, pt2, (255, 180, 50), 2)
+        cv2.line(img, pt1, pt2, CyberpunkTheme.CYAN, 2)
 
-    # Draw landmark joints
     for lm_id, pt in landmarks.items():
-        color = (0, 255, 255) if lm_id in [4, 8] else (255, 0, 255)
+        color = CyberpunkTheme.YELLOW if lm_id in [4, 8] else CyberpunkTheme.MAGENTA
         radius = 8 if lm_id in [4, 8] else 5
         cv2.circle(img, pt, radius, color, cv2.FILLED)
-        cv2.circle(img, pt, radius + 2, (255, 255, 255), 1)
+        cv2.circle(img, pt, radius + 2, CyberpunkTheme.CYAN, 1)
 
-    # Distance line between Thumb Tip (4) and Index Tip (8)
-    line_color = (0, 255, 0) if sim_distance > 30 else (0, 0, 255)
+    line_color = CyberpunkTheme.MAGENTA if sim_distance < 30 else CyberpunkTheme.CYAN
     cv2.line(img, (thumb_x, thumb_y), (index_x, index_y), line_color, 3)
     cx, cy = (thumb_x + index_x) // 2, (thumb_y + index_y) // 2
     cv2.circle(img, (cx, cy), 10, line_color, cv2.FILLED)
+    cv2.circle(img, (cx, cy), 13, CyberpunkTheme.WHITE, 1)
 
-    # Controls Help Card
-    cv2.rectangle(img, (750, 550), (1250, 690), (0, 0, 0), cv2.FILLED)
-    cv2.rectangle(img, (750, 550), (1250, 690), (0, 255, 255), 2)
-    cv2.putText(img, "🎮 SIMULATOR KEYBOARD CONTROLS:", (765, 580),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
-    cv2.putText(img, " • Press 'A' / Left Arrow  : Pinch (Vol -> 0%)", (765, 610),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
-    cv2.putText(img, " • Press 'D' / Right Arrow : Spread (Vol -> 100%)", (765, 635),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
-    cv2.putText(img, f" • Press 'S' : Toggle Auto-Animate [{ 'ON' if auto_mode else 'OFF' }]", (765, 660),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0) if auto_mode else (200, 200, 200), 1)
+    # Cyberpunk Controls Card
+    cv2.rectangle(img, (750, 540), (1250, 690), CyberpunkTheme.DARK_CARD, cv2.FILLED)
+    cv2.rectangle(img, (750, 540), (1250, 690), CyberpunkTheme.CYAN, 2)
+    cv2.putText(img, "⚡ CYBERPUNK SIMULATOR CONTROLS:", (765, 575),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.55, CyberpunkTheme.CYAN, 2)
+    cv2.putText(img, " • Press 'A' / Left Arrow  : Pinch (Vol -> 0%)", (765, 605),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.5, CyberpunkTheme.WHITE, 1)
+    cv2.putText(img, " • Press 'D' / Right Arrow : Spread (Vol -> 100%)", (765, 630),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.5, CyberpunkTheme.WHITE, 1)
+    cv2.putText(img, f" • Press 'S' : Toggle Auto-Animate [{ 'ON' if auto_mode else 'OFF' }]", (765, 655),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.5, CyberpunkTheme.MAGENTA if auto_mode else (180, 180, 180), 1)
 
     return img, sim_distance, (thumb_x, thumb_y), (index_x, index_y), (cx, cy)
 
@@ -299,7 +291,7 @@ def run_volume_control():
     sim_direction = 2
     auto_animate = True
 
-    # UI Smoothness variables
+    # UI variables
     vol_bar = 400
     vol_per = 0
     p_time = time.time()
@@ -307,6 +299,7 @@ def run_volume_control():
     print("\n=======================================================")
     print(" 🚀 HandGesture Master Control - Module 1: Volume Control")
     print(" Author: Himesh Rupchandani")
+    print(" Theme: CYBERPUNK NEON ⚡")
     print(" Mode: " + ("LIVE WEBCAM" if not is_simulator_mode else "INTERACTIVE HAND SIMULATOR"))
     print(" Gesture: Thumb Tip (4) <---> Index Tip (8)")
     print("  - Pinch close = 0% Volume")
@@ -331,7 +324,6 @@ def run_volume_control():
                 is_simulator_mode = True
 
         if is_simulator_mode:
-            # Automatic Pinch/Spread animation loop if enabled
             if auto_animate:
                 sim_dist += sim_direction
                 if sim_dist >= 210 or sim_dist <= 15:
@@ -339,20 +331,17 @@ def run_volume_control():
 
             img, length, pt1, pt2, center = generate_simulated_hand_frame(sim_dist, auto_animate)
 
-            # Map simulated distance to volume percentage
             vol_per = np.interp(length, [min_dist, max_dist], [0, 100])
             vol_bar = np.interp(length, [min_dist, max_dist], [400, 150])
             vol_per = int(np.clip(vol_per, 0, 100))
 
-            # Directly update OS Volume
             audio_ctrl.set_volume_pct(vol_per)
 
             if length < 25:
-                cv2.circle(img, center, 14, (0, 255, 0), cv2.FILLED)
+                cv2.circle(img, center, 14, CyberpunkTheme.MAGENTA, cv2.FILLED)
                 cv2.putText(img, "MUTED / MIN", (center[0] - 55, center[1] - 25),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.MAGENTA, 2)
         else:
-            # Flip image horizontally for natural mirror view
             img = cv2.flip(img, 1)
 
             # 1. Find Hands
@@ -360,46 +349,45 @@ def run_volume_control():
             lm_list, bbox = detector.find_positions(img, draw=False)
 
             if len(lm_list) != 0:
-                # 2. Extract landmark 4 (Thumb tip) and landmark 8 (Index tip)
                 length, img, line_info = detector.find_distance(4, 8, img, draw=True, r=10, t=3)
                 cx, cy = line_info[4], line_info[5]
 
-                # Convert distance to volume range
                 vol_per = np.interp(length, [min_dist, max_dist], [0, 100])
                 vol_bar = np.interp(length, [min_dist, max_dist], [400, 150])
                 vol_per = int(np.clip(vol_per, 0, 100))
 
-                # Set Windows / OS Master System Volume directly
                 audio_ctrl.set_volume_pct(vol_per)
 
                 if length < 25:
-                    cv2.circle(img, (cx, cy), 12, (0, 255, 0), cv2.FILLED)
+                    cv2.circle(img, (cx, cy), 12, CyberpunkTheme.MAGENTA, cv2.FILLED)
                     cv2.putText(img, "MUTED / MIN", (cx - 50, cy - 25),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.MAGENTA, 2)
 
-        # Draw UI Overlay Components
-        # Vertical Volume Bar
-        cv2.rectangle(img, (50, 150), (85, 400), (200, 200, 200), 3)
-        cv2.rectangle(img, (50, int(vol_bar)), (85, 400), (0, 255, 0), cv2.FILLED)
+        # Cyberpunk Neon Volume Bar on RIGHT SIDE
+        cv2.rectangle(img, (1190, 150), (1225, 400), CyberpunkTheme.DARK_CARD, cv2.FILLED)
+        cv2.rectangle(img, (1190, 150), (1225, 400), CyberpunkTheme.CYAN, 2)
+        cv2.rectangle(img, (1190, int(vol_bar)), (1225, 400), CyberpunkTheme.MAGENTA, cv2.FILLED)
         cv2.putText(
             img,
             f"{int(vol_per)}%",
-            (40, 450),
+            (1180, 450),
             cv2.FONT_HERSHEY_SIMPLEX,
             1.0,
-            (0, 255, 0),
+            CyberpunkTheme.MAGENTA,
             3
         )
+        cv2.putText(img, "🔊 VOL", (1175, 130), cv2.FONT_HERSHEY_SIMPLEX, 0.6, CyberpunkTheme.MAGENTA, 2)
 
-        # Header Title Card
-        cv2.rectangle(img, (20, 20), (560, 95), (0, 0, 0), cv2.FILLED)
+        # Header Cyberpunk Title Card
+        cv2.rectangle(img, (20, 20), (560, 95), CyberpunkTheme.DARK_CARD, cv2.FILLED)
+        cv2.rectangle(img, (20, 20), (560, 95), CyberpunkTheme.CYAN, 2)
         cv2.putText(
             img,
             "HandGesture Control: Volume",
             (30, 50),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.8,
-            (255, 255, 255),
+            CyberpunkTheme.WHITE,
             2
         )
         cv2.putText(
@@ -408,17 +396,17 @@ def run_volume_control():
             (30, 80),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.5,
-            (0, 255, 0),
+            CyberpunkTheme.CYAN,
             1
         )
 
-        # Execution Mode Badge
+        # Cyberpunk Mode Badge
         mode_text = "MODE: LIVE WEBCAM" if not is_simulator_mode else "MODE: INTERACTIVE SIMULATOR"
-        badge_color = (0, 200, 0) if not is_simulator_mode else (0, 165, 255)
-        cv2.rectangle(img, (820, 20), (1130, 55), (0, 0, 0), cv2.FILLED)
-        cv2.putText(img, mode_text, (830, 43), cv2.FONT_HERSHEY_SIMPLEX, 0.5, badge_color, 2)
+        cv2.rectangle(img, (750, 20), (1130, 55), CyberpunkTheme.DARK_CARD, cv2.FILLED)
+        cv2.rectangle(img, (750, 20), (1130, 55), CyberpunkTheme.MAGENTA, 1)
+        cv2.putText(img, mode_text, (760, 43), cv2.FONT_HERSHEY_SIMPLEX, 0.5, CyberpunkTheme.CYAN, 2)
 
-        # Calculate and display FPS
+        # Calculate FPS
         c_time = time.time()
         fps = 1 / (c_time - p_time) if (c_time - p_time) > 0 else 0
         p_time = c_time
@@ -429,25 +417,25 @@ def run_volume_control():
             (1150, 50),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.8,
-            (255, 255, 0),
+            CyberpunkTheme.YELLOW,
             2
         )
 
-        # Render OpenCV Window Frame
+        # Render Frame
         cv2.imshow("HandGesture Master Control - Volume Control", img)
 
         # Key press handler
         key = cv2.waitKey(30) & 0xFF
-        if key == ord('q') or key == 27:  # 'q' or ESC
+        if key == ord('q') or key == 27:
             print("\nExiting Volume Control Module... Goodbye!")
             break
-        elif key in [ord('a'), 81, 2] and is_simulator_mode:  # 'a' or Left Arrow (Pinch)
+        elif key in [ord('a'), 81, 2] and is_simulator_mode:
             auto_animate = False
             sim_dist = max(15, sim_dist - 10)
-        elif key in [ord('d'), 83, 3] and is_simulator_mode:  # 'd' or Right Arrow (Spread)
+        elif key in [ord('d'), 83, 3] and is_simulator_mode:
             auto_animate = False
             sim_dist = min(220, sim_dist + 10)
-        elif key == ord('s') and is_simulator_mode:          # 's' Toggle Auto-Animate
+        elif key == ord('s') and is_simulator_mode:
             auto_animate = not auto_animate
 
     if cap is not None:
