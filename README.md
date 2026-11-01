@@ -1,101 +1,147 @@
-# 🖐️ HandGesture Master Control System
+# HandGesture Master Control
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python)
-![OpenCV](https://img.shields.io/badge/OpenCV-Computer%20Vision-green?style=for-the-badge&logo=opencv)
-![MediaPipe](https://img.shields.io/badge/MediaPipe-21%20Landmarks-orange?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-purple?style=for-the-badge)
-![Status](https://img.shields.io/badge/Build-Resizable%20Screen%20Ready-success?style=for-the-badge)
+A Python computer-vision project that uses webcam hand tracking to control **system volume and screen brightness with gestures**.
 
-A real-time **AI-Powered Human-Computer Interaction (HCI)** system that converts 21-landmark 3D hand gestures captured via camera into direct OS-level system automation (Volume Control & Brightness Control).
+The application tracks up to two hands with MediaPipe and OpenCV:
 
-Developed by **Himesh Rupchandani** (CSE AI & DS Student, Rajkot, Gujarat).
+- **Right hand:** pinch or spread thumb and index finger to adjust system volume.
+- **Left hand:** pinch or spread thumb and index finger to adjust screen brightness.
+- **Window controls:** resize the camera window with the mouse or use keyboard shortcuts.
+- **Fallback mode:** the application includes a simulated hand-frame path when a webcam cannot be opened.
 
----
+## Features
 
-## 🌟 Key Features
+- 21-landmark hand tracking with MediaPipe Hands.
+- Two-hand gesture control in one camera application.
+- Volume control through platform-specific audio interfaces.
+- Brightness control through `screen-brightness-control`, where supported by the device and display.
+- Resizable camera window and fullscreen mode.
+- Cyberpunk-inspired visual theme.
 
-- 🎯 **Real-time 21-Landmark Hand Tracking:** Powered by Google MediaPipe & OpenCV.
-- 🎨 **Cyberpunk Neon Visual Theme:** Electric Cyan bones, Hot Pink joints, and Neon Yellow accents.
-- 🖼️ **Resizable Screen Window:** Mouse-drag window edges freely to resize camera screen to ANY custom dimension, or use hotkeys (`1`: Small PIP, `2`: Medium, `3`: Large HD, `F`: Fullscreen).
-- 🚀 **PURE MASTER CONTROLLER:** Runs Volume and Brightness Control simultaneously in a single camera feed with zero gesture conflicts!
-- 🔊 **Volume Control:** Right Hand Pinch/Spread adjusts OS volume (Right Green Bar 🔊).
-- ☀️ **Brightness Control:** Left Hand Pinch/Spread adjusts screen brightness (Left Gold Bar ☀️).
-- 🎮 **Dual Execution Mode:** Runs with live hardware webcam or interactive 3D hand simulator fallback.
-- ⚡ **Low Latency Performance:** Runs smoothly at 30+ FPS on standard laptop webcams.
+## Tech stack
 
----
+- Python
+- OpenCV
+- MediaPipe
+- NumPy
+- PyCaw and comtypes (Windows audio support)
+- screen-brightness-control
+- PyAutoGUI
 
-## 🖐️ Gesture Control & Screen Resizing Guide
+## Requirements
 
-| Feature | Hand / Hotkey | Action / Shortcut | Universal Support |
-| :--- | :--- | :--- | :--- |
-| **Brightness Control** | **Left Hand** 🤚 | Thumb + Index Pinch/Spread | Laptop / Desktop Screens |
-| **Volume Control** | **Right Hand** 🖐️ | Thumb + Index Pinch/Spread | Windows / Mac / Linux System Audio |
-| **Drag Window Borders** | **Mouse Drag** | Freehand Screen Window Resizing | Custom Screen Dimensions |
-| **Small PIP Screen** | **`1` Key** | $640 \times 360$ Compact Window | Corner Floating View |
-| **Medium Screen** | **`2` Key** | $960 \times 540$ Balanced Window | Multitasking View |
-| **HD Large Screen** | **`3` Key** | $1280 \times 720$ High-Def Window | Full Detail View |
-| **Fullscreen Mode** | **`F` Key** | Toggle Fullscreen Mode | Immersive Camera View |
+- Python 3.10 or newer.
+- A webcam for live hand tracking.
+- A supported operating system and display/audio configuration for system-level controls.
 
----
+**Compatibility note:** volume and brightness control depend on the operating system, installed utilities, hardware, and display drivers. External monitors may not expose software brightness control. The application includes a simulated hand-frame path for exploring the interface when a webcam cannot be opened.
 
-## 📂 Project Structure
+## Installation
 
-```text
-HandGesture-Master-Control/
-├── README.md                 ← Main documentation & roadmap
-├── LICENSE                   ← MIT License
-├── requirements.txt          ← Python dependencies
-├── assets/
-│   └── .gitkeep              ← Video/image demo storage
-├── docs/
-│   └── CV_BULLETS.md         ← Ready-to-copy CV bullet points & strategy
-└── src/
-    ├── hand_tracker.py       ← Reusable MediaPipe Hand Detector Module (Cyberpunk Theme)
-    ├── volume_control.py     ← Module 1: Volume Controller (Right Hand)
-    ├── brightness_control.py ← Module 2: Brightness Controller (Left Hand)
-    └── master_control.py     ← PURE MASTER CONTROLLER (Volume + Brightness + Resizable Screen!)
-```
+Clone the repository:
 
----
-
-## 🚀 Quickstart & Installation
-
-### 1. Clone the Repository
 ```bash
 git clone https://github.com/Himesh-rupchandani/HandGesture-Master-Control.git
 cd HandGesture-Master-Control
 ```
 
-### 2. Install Dependencies
+Create and activate a virtual environment (recommended):
+
 ```bash
-pip install -r requirements.txt
+python -m venv .venv
 ```
 
-### 3. Run Master Controller
+Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+macOS / Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+Install dependencies:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+## Run
+
+From the repository root:
 
 ```bash
 python src/master_control.py
 ```
 
----
+To try a different camera index, pass it as the first argument:
 
-## 📜 Resume / CV Highlight
+```bash
+python src/master_control.py 1
+```
 
-This project is tailored for CV building in Computer Vision & HCI.  
-See [`docs/CV_BULLETS.md`](docs/CV_BULLETS.md) for pre-formatted ATS bullet points and answers to top interview questions.
+## Window shortcuts
 
----
+| Key | Action |
+|---|---|
+| `1` | Compact window (640 × 360) |
+| `2` | Medium window (960 × 540) |
+| `3` | Large window (1280 × 720) |
+| `F` | Toggle fullscreen |
 
-## 👤 Author
+You can also resize the window by dragging its edges or corners.
+
+## How it works
+
+```text
+Webcam frame
+    ↓
+OpenCV frame processing
+    ↓
+MediaPipe hand landmark detection
+    ↓
+Identify left and right hands
+    ↓
+Measure thumb-to-index finger distance
+    ├── Right hand → system volume
+    └── Left hand  → screen brightness
+    ↓
+Render the updated camera window
+```
+
+## Project structure
+
+```text
+HandGesture-Master-Control/
+├── src/
+│   ├── hand_tracker.py
+│   ├── volume_control.py
+│   ├── brightness_control.py
+│   └── master_control.py
+├── assets/
+├── docs/
+├── requirements.txt
+└── README.md
+```
+
+## Troubleshooting
+
+- **Camera does not open:** close other applications using the webcam, check camera permissions, or try another camera index.
+- **Brightness does not change:** confirm that the display exposes software brightness controls and that the operating system/driver is supported.
+- **Volume control does not work:** check the platform-specific audio utility and system permissions.
+- **Hand tracking is unstable:** improve lighting, keep both hands visible, and avoid placing a bright light directly behind you.
+
+## Author
 
 **Himesh Rupchandani**  
-- **Role:** B.Tech Student, Computer Science Engineering (AI & DS)  
-- **Location:** Rajkot, Gujarat, India  
-- **GitHub:** [@himesh-rupchandani](https://github.com/himesh-rupchandani)  
+CSE (AI & Data Science), Marwadi University
 
----
+[GitHub](https://github.com/Himesh-rupchandani) · [LinkedIn](https://www.linkedin.com/in/himesh-rupchandani-1049bb377/)
 
-## 📄 License
+## License
 
-This project is licensed under the Full MIT License.
+This project is licensed under the MIT License. See [LICENSE](LICENSE).
