@@ -109,7 +109,16 @@ def set_brightness(level: Level):
     try:
         _, bright = controllers()
         bright.set_brightness_pct(level.value)
-        return {"ok": True, "value": level.value}
+        # The legacy controller suppresses driver exceptions; verify the OS value
+        # so the browser never reports a successful hardware change on a no-op.
+        from src.brightness_control import sbc
+        import time
+        time.sleep(0.12)
+        raw = sbc.get_brightness()
+        actual = int(raw[0] if isinstance(raw, list) else raw)
+        if abs(actual - max(5, level.value)) > 5:
+            raise RuntimeError(f"Display reported {actual}% after requesting {level.value}%.")
+        return {"ok": True, "value": actual}
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Could not change screen brightness: {exc}")
 
