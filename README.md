@@ -1,147 +1,93 @@
 # HandGesture Master Control
 
-A Python computer-vision project that uses webcam hand tracking to control **system volume and screen brightness with gestures**.
+A webcam-based hand-gesture dashboard with MediaPipe tracking and a local Python API for controlling the host computer's system volume and screen brightness.
 
-The application tracks up to two hands with MediaPipe and OpenCV:
+## Frontend/backend connection
 
-- **Right hand:** pinch or spread thumb and index finger to adjust system volume.
-- **Left hand:** pinch or spread thumb and index finger to adjust screen brightness.
-- **Window controls:** resize the camera window with the mouse or use keyboard shortcuts.
-- **Fallback mode:** the application includes a simulated hand-frame path when a webcam cannot be opened.
+- Frontend: Vite dashboard at `http://127.0.0.1:3000`.
+- Computer vision: MediaPipe Tasks Vision runs in the browser and reads the webcam locally.
+- Backend: FastAPI at `http://127.0.0.1:8765`.
+- Bridge: Vite proxies browser requests from `/api/*` to the local FastAPI service.
+- System volume: existing `src/volume_control.py` controller.
+- Screen brightness: existing `src/brightness_control.py` controller, where the display/driver supports it.
 
-## Features
+API endpoints:
+- `GET /api/status` — current system levels and hardware capability.
+- `POST /api/volume` with JSON `{"value": 0..100}` — set system volume.
+- `POST /api/brightness` with JSON `{"value": 0..100}` — set screen brightness.
 
-- 21-landmark hand tracking with MediaPipe Hands.
-- Two-hand gesture control in one camera application.
-- Volume control through platform-specific audio interfaces.
-- Brightness control through `screen-brightness-control`, where supported by the device and display.
-- Resizable camera window and fullscreen mode.
-- Cyberpunk-inspired visual theme.
-
-## Tech stack
-
-- Python
-- OpenCV
-- MediaPipe
-- NumPy
-- PyCaw and comtypes (Windows audio support)
-- screen-brightness-control
-- PyAutoGUI
+The webcam stream stays in the browser; frames are not uploaded to the API.
 
 ## Requirements
 
-- Python 3.10 or newer.
-- A webcam for live hand tracking.
-- A supported operating system and display/audio configuration for system-level controls.
+- Python 3.10+
+- Node.js 20+
+- A webcam and a modern browser (camera access requires localhost or HTTPS).
+- A supported OS audio device and display brightness interface.
 
-**Compatibility note:** volume and brightness control depend on the operating system, installed utilities, hardware, and display drivers. External monitors may not expose software brightness control. The application includes a simulated hand-frame path for exploring the interface when a webcam cannot be opened.
+## Quick start (Windows)
 
-## Installation
-
-Clone the repository:
-
-```bash
-git clone https://github.com/Himesh-rupchandani/HandGesture-Master-Control.git
-cd HandGesture-Master-Control
-```
-
-Create and activate a virtual environment (recommended):
-
-```bash
-python -m venv .venv
-```
-
-Windows PowerShell:
+Double-click `run.bat`, or run in PowerShell:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+Set-ExecutionPolicy -Scope Process Bypass
+.\run.ps1
 ```
 
-macOS / Linux:
+The scripts create a Python virtual environment, install dependencies, start the local API, and launch Vite.
 
-```bash
-source .venv/bin/activate
-```
+## Manual start
 
-Install dependencies:
+Terminal 1 — Python backend:
 
-```bash
-python -m pip install --upgrade pip
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+python -m uvicorn backend.api:app --host 127.0.0.1 --port 8765
 ```
 
-## Run
+Terminal 2 — frontend:
 
-From the repository root:
+```bash
+npm install
+npm run dev
+```
+
+Open **http://127.0.0.1:3000**, allow webcam access, and click **Start Camera**.
+
+## Production build
+
+```bash
+npm run build
+```
+
+After building, run the local API from the repository root. FastAPI serves the generated `dist/` frontend on **http://127.0.0.1:8765** when that folder exists.
+
+## Gesture mapping
+
+| Gesture | Action |
+|---|---|
+| Pinch | Decrease system volume |
+| Spread | Increase system volume |
+| Fist | Mute / unmute |
+| Open palm | Adjust brightness by moving the palm vertically |
+
+## Platform notes
+
+- Run this application on the computer whose hardware you want to control. A cloud deployment cannot directly control a visitor's local system volume or brightness.
+- Brightness is hardware/driver dependent. External monitors and some systems do not expose software brightness control; the dashboard reports this as unsupported.
+- The backend binds to loopback (`127.0.0.1`) and is not intended to be exposed publicly.
+- MediaPipe's JavaScript package and hand-landmarker model load from official CDN endpoints at runtime; internet access is needed on first use.
+
+## Existing Python desktop controller
+
+The original OpenCV controller remains available:
 
 ```bash
 python src/master_control.py
 ```
 
-To try a different camera index, pass it as the first argument:
-
-```bash
-python src/master_control.py 1
-```
-
-## Window shortcuts
-
-| Key | Action |
-|---|---|
-| `1` | Compact window (640 × 360) |
-| `2` | Medium window (960 × 540) |
-| `3` | Large window (1280 × 720) |
-| `F` | Toggle fullscreen |
-
-You can also resize the window by dragging its edges or corners.
-
-## How it works
-
-```text
-Webcam frame
-    ↓
-OpenCV frame processing
-    ↓
-MediaPipe hand landmark detection
-    ↓
-Identify left and right hands
-    ↓
-Measure thumb-to-index finger distance
-    ├── Right hand → system volume
-    └── Left hand  → screen brightness
-    ↓
-Render the updated camera window
-```
-
-## Project structure
-
-```text
-HandGesture-Master-Control/
-├── src/
-│   ├── hand_tracker.py
-│   ├── volume_control.py
-│   ├── brightness_control.py
-│   └── master_control.py
-├── assets/
-├── docs/
-├── requirements.txt
-└── README.md
-```
-
-## Troubleshooting
-
-- **Camera does not open:** close other applications using the webcam, check camera permissions, or try another camera index.
-- **Brightness does not change:** confirm that the display exposes software brightness controls and that the operating system/driver is supported.
-- **Volume control does not work:** check the platform-specific audio utility and system permissions.
-- **Hand tracking is unstable:** improve lighting, keep both hands visible, and avoid placing a bright light directly behind you.
-
 ## Author
 
-**Himesh Rupchandani**  
-CSE (AI & Data Science), Marwadi University
-
-[GitHub](https://github.com/Himesh-rupchandani) · [LinkedIn](https://www.linkedin.com/in/himesh-rupchandani-1049bb377/)
-
-## License
-
-This project is licensed under the MIT License. See [LICENSE](LICENSE).
+**Himesh Rupchandani** · [GitHub](https://github.com/Himesh-rupchandani)
