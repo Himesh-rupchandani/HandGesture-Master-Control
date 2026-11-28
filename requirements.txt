@@ -5,3 +5,5 @@ pycaw>=2.0.1; platform_system == "Windows"
 comtypes>=1.2.0; platform_system == "Windows"
 screen-brightness-control>=0.17.0
 pyautogui>=0.9.54
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
